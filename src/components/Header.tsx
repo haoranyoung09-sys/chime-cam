@@ -24,7 +24,7 @@ export function Header({
         {/* Left brand */}
         <div className="flex items-center gap-2 min-[375px]:gap-2.5 min-w-0">
           <img
-            src="/icon-192.png"
+            src={`${import.meta.env.BASE_URL}icon-192.png`}
             alt="ChimeCam"
             className="w-7 h-7 min-[375px]:w-8 min-[375px]:h-8 rounded-xl shadow-sm shrink-0"
           />

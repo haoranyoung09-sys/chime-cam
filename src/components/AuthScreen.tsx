@@ -77,7 +77,7 @@ export function AuthScreen({ backend, onAuthenticated, onNotify }: AuthScreenPro
         {/* Brand emblem */}
         <div className="flex flex-col items-center text-center mb-8">
           <img
-            src="/icon-192.png"
+            src={`${import.meta.env.BASE_URL}icon-192.png`}
             alt="ChimeCam"
             className="w-20 h-20 rounded-[22px] shadow-md shadow-warm-900/10 dark:shadow-black/40 mb-4"
           />

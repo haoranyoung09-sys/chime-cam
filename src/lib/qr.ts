@@ -3,7 +3,9 @@ import QRCode from 'qrcode';
 export function buildInviteDeepLink(code: string): string {
   const normalized = code.trim().toUpperCase();
   if (typeof window !== 'undefined' && window.location?.origin) {
-    return `${window.location.origin}/?invite=${encodeURIComponent(normalized)}`;
+    const rawBase = import.meta.env.BASE_URL || '/';
+    const base = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+    return `${window.location.origin}${base}?invite=${encodeURIComponent(normalized)}`;
   }
   return `chimecam://invite?code=${encodeURIComponent(normalized)}`;
 }

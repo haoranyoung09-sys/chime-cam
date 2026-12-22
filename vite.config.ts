@@ -2,7 +2,17 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+function normalizeBasePath(raw?: string): string {
+  const trimmed = (raw ?? '/').trim();
+  if (!trimmed || trimmed === '/') return '/';
+  const withLeading = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
+}
+
+const base = normalizeBasePath(process.env.VITE_BASE_PATH);
+
 export default defineConfig({
+  base,
   assetsInclude: ['**/*.wasm'],
   plugins: [
     react(),
@@ -15,27 +25,27 @@ export default defineConfig({
         short_name: 'ChimeCam',
         lang: 'zh-CN',
         description: '私密好友每小时一张照片，客户端 Rust/WASM 抹除 EXIF 隐私信息，实时同步彼此此刻。',
-        start_url: '/',
-        scope: '/',
+        start_url: base,
+        scope: base,
         display: 'standalone',
         orientation: 'portrait',
         background_color: '#FAF7F2',
         theme_color: '#FAF7F2',
         icons: [
           {
-            src: '/icon-192.png',
+            src: `${base}icon-192.png`,
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icon-512.png',
+            src: `${base}icon-512.png`,
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/icon-512.png',
+            src: `${base}icon-512.png`,
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
@@ -46,7 +56,7 @@ export default defineConfig({
         // Cache app shell & prebuilt Rust/WASM module; deliberately NEVER cache
         // private Supabase Storage signed URLs or authenticated REST responses.
         globPatterns: ['**/*.{js,css,html,png,svg,wasm,ico,woff2}'],
-        navigateFallback: '/index.html',
+        navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,
       },
     }),
