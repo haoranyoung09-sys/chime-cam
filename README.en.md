@@ -6,10 +6,7 @@
 
 **Private Hourly Photo Sync for Close Friends**
 
-![React + Vite + TS](https://img.shields.io/badge/React%20%2B%20Vite-TS-3178C6?style=flat-square)
-![Rust WASM](https://img.shields.io/badge/Rust%2FWASM-EXIF%20Strip-E07A5F?style=flat-square)
-![Supabase](https://img.shields.io/badge/Supabase-Private%20RLS%20%2B%20Realtime-3ECF8E?style=flat-square)
-![iOS PWA](https://img.shields.io/badge/iOS%20PWA-Standalone-141210?style=flat-square)
+[![License](https://img.shields.io/badge/License-LGPL--2.0-blue?style=flat-square)](LICENSE)
 
 [简体中文](README.md) · **English**
 
