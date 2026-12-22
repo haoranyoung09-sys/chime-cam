@@ -228,4 +228,32 @@ describe('DemoBackend full product & security flows', () => {
 
     unsub();
   });
+
+  it('hides non-friend comments under a mutual friend photo until mutual friendship exists', async () => {
+    const api = new DemoBackend({ persist: false });
+    const sent = await api.sendEmailOtp('privacy@example.com');
+    await api.verifyEmailOtp('privacy@example.com', sent.demoOtpHint!);
+    await api.updateNickname('隐私检查');
+
+    // 林夏 (friend) posted demo-post-1, which has comments from 周屿 (friend) and 陈桉 (NOT friend yet)
+    const feedBefore = await api.fetchFeed();
+    const linxiaPostBefore = feedBefore.find((p) => p.id === 'demo-post-1');
+    expect(linxiaPostBefore).toBeDefined();
+    expect(linxiaPostBefore?.comments?.some((c) => c.userId === 'demo-friend-zhouyu')).toBe(true);
+    expect(linxiaPostBefore?.comments?.some((c) => c.userId === 'demo-friend-chenan')).toBe(false);
+
+    // After becoming friends with 陈桉, 陈桉's comment under 林夏's photo becomes visible
+    const redeem = await api.redeemInviteCode('CHM8DEMO');
+    expect(redeem.ok).toBe(true);
+    const feedAfterAdd = await api.fetchFeed();
+    const linxiaPostAfterAdd = feedAfterAdd.find((p) => p.id === 'demo-post-1');
+    expect(linxiaPostAfterAdd?.comments?.some((c) => c.userId === 'demo-friend-chenan')).toBe(true);
+
+    // After unfriending 陈桉, 陈桉's comment under 林夏's photo is immediately hidden again
+    await api.unfriendUser('demo-friend-chenan');
+    const feedAfterUnfriend = await api.fetchFeed();
+    const linxiaPostAfterUnfriend = feedAfterUnfriend.find((p) => p.id === 'demo-post-1');
+    expect(linxiaPostAfterUnfriend?.comments?.some((c) => c.userId === 'demo-friend-chenan')).toBe(false);
+    expect(linxiaPostAfterUnfriend?.comments?.some((c) => c.userId === 'demo-friend-zhouyu')).toBe(true);
+  });
 });

@@ -204,6 +204,14 @@ function createInitialState(nowMs: number = Date.now()): DemoState {
         body: '这家肉桂卷看着好香，周末也去尝尝',
         createdAt: minsAgo(4),
       },
+      {
+        id: 'demo-comment-nonfriend',
+        postId: 'demo-post-1',
+        userId: 'demo-friend-chenan',
+        userName: '陈桉',
+        body: '下次顺路帮我也带一个！（仅好友可见）',
+        createdAt: minsAgo(3),
+      },
     ],
     emailSearchAttempts: [],
     livePushIndex: 0,
@@ -441,7 +449,11 @@ export class DemoBackend implements BackendAdapter {
       .map((p) => ({
         ...p,
         comments: this.state.comments
-          .filter((c) => c.postId === p.id)
+          .filter(
+            (c) =>
+              c.postId === p.id &&
+              (c.userId === self.id || this.areFriends(self.id, c.userId)),
+          )
           .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)),
         isNew: false,
       }));

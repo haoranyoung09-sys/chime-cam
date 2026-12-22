@@ -564,12 +564,20 @@ create policy "posts_delete_self"
   to authenticated
   using (auth.uid() = user_id);
 
--- post_comments (strict self + accepted friends on viewable posts only)
+-- post_comments (strict mutual-friend visibility: viewer must be able to view
+-- the post AND must be either the comment author or a friend of the comment author,
+-- so non-friends never see each other's comments under a mutual friend's photo)
 drop policy if exists "post_comments_select_viewable" on public.post_comments;
 create policy "post_comments_select_viewable"
   on public.post_comments for select
   to authenticated
-  using (private.can_me_view_post(post_id));
+  using (
+    private.can_me_view_post(post_id)
+    and (
+      auth.uid() = user_id
+      or private.is_friend_of_me(user_id)
+    )
+  );
 
 drop policy if exists "post_comments_insert_viewable" on public.post_comments;
 create policy "post_comments_insert_viewable"

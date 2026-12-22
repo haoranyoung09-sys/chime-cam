@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import {
   backend,
@@ -61,6 +61,7 @@ export default function App() {
 
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [requests, setRequests] = useState<FriendRequestItem[]>([]);
+  const [socialLoaded, setSocialLoaded] = useState(false);
 
   const [showFriends, setShowFriends] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
@@ -132,6 +133,7 @@ export default function App() {
     setPosts([]);
     setFriends([]);
     setRequests([]);
+    setSocialLoaded(false);
     setCooldown(EMPTY_COOLDOWN);
     setShowProfile(false);
     setShowFriends(false);
@@ -217,6 +219,7 @@ export default function App() {
       if (seq !== socialSeqRef.current) return;
       setFriends(friendList);
       setRequests(reqList);
+      setSocialLoaded(true);
     } catch (err) {
       if (seq !== socialSeqRef.current) return;
       notify('error', err instanceof Error ? err.message : '加载好友信息失败');
@@ -238,6 +241,17 @@ export default function App() {
 
   const userId = user?.id ?? null;
   const userNicknameSet = Boolean(user?.nicknameSet);
+
+  // Defense-in-depth: strictly display comments authored by self or accepted friends only,
+  // preventing non-friends' comments under a mutual friend's photo from ever appearing.
+  const visibleCommentAuthorIds = useMemo(() => {
+    const ids = new Set<string>();
+    if (userId) ids.add(userId);
+    for (const f of friends) {
+      ids.add(f.friendId);
+    }
+    return ids;
+  }, [userId, friends]);
 
   // Auto-open Friends drawer when arriving via ?invite=XXXXXXXX deep link
   useEffect(() => {
@@ -561,21 +575,31 @@ export default function App() {
           />
         ) : (
           <div className="space-y-4">
-            {posts.map((post) => (
-              <PhotoCard
-                key={post.id}
-                post={post}
-                currentUserId={user.id}
-                isOwn={post.userId === user.id}
-                nowMs={nowMs}
-                onPreview={setLightboxPost}
-                onDelete={handleDeletePost}
-                onAddComment={handleAddComment}
-                onDeleteComment={handleDeleteComment}
-                onRefreshUrl={(path) => backend.refreshSignedUrl(path)}
-                onUrlRefreshed={handleUrlRefreshed}
-              />
-            ))}
+            {posts.map((post) => {
+              const filteredPost: PostItem = {
+                ...post,
+                comments: (post.comments ?? []).filter((c) =>
+                  socialLoaded
+                    ? visibleCommentAuthorIds.has(c.userId)
+                    : c.userId === user.id,
+                ),
+              };
+              return (
+                <PhotoCard
+                  key={post.id}
+                  post={filteredPost}
+                  currentUserId={user.id}
+                  isOwn={post.userId === user.id}
+                  nowMs={nowMs}
+                  onPreview={setLightboxPost}
+                  onDelete={handleDeletePost}
+                  onAddComment={handleAddComment}
+                  onDeleteComment={handleDeleteComment}
+                  onRefreshUrl={(path) => backend.refreshSignedUrl(path)}
+                  onUrlRefreshed={handleUrlRefreshed}
+                />
+              );
+            })}
           </div>
         )}
       </main>

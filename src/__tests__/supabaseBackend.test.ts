@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SupabaseBackend } from '../lib/backend/supabaseBackend';
@@ -170,5 +172,17 @@ describe('SupabaseBackend integration contracts', () => {
     expect(onSignedOut).toHaveBeenCalledTimes(1);
     unsubAuth();
     expect(authUnsub).toHaveBeenCalledTimes(1);
+  });
+
+  it('supabase_schema.sql enforces friend-only SELECT RLS on post_comments (hides non-friend comments)', () => {
+    const sql = readFileSync(resolve(process.cwd(), 'supabase_schema.sql'), 'utf8');
+    const match = sql.match(
+      /create policy "post_comments_select_viewable"[\s\S]*?using\s*\(([\s\S]*?)\);/,
+    );
+    expect(match).not.toBeNull();
+    const usingClause = match![1];
+    expect(usingClause).toContain('private.can_me_view_post(post_id)');
+    expect(usingClause).toContain('auth.uid() = user_id');
+    expect(usingClause).toContain('private.is_friend_of_me(user_id)');
   });
 });
