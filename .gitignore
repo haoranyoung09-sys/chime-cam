@@ -1,0 +1,21 @@
+# Dependencies & build output
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Environment secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Rust build artifacts (keep prebuilt src/wasm/chime_privacy.wasm tracked for CI deploys)
+rust-privacy/target/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

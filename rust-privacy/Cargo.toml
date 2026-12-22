@@ -1,0 +1,16 @@
+[package]
+name = "chime_privacy"
+version = "0.1.0"
+edition = "2021"
+description = "ChimeCam client-side Rust/WASM privacy engine: magic-byte validation, EXIF/GPS/XMP/metadata stripping, size enforcement, and SHA-256 integrity hashing."
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
