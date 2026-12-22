@@ -1,5 +1,6 @@
-import { Users, ShieldCheck } from 'lucide-react';
+import { Users } from 'lucide-react';
 import type { UserProfile } from '../lib/backend';
+import { BrandMark } from './BrandMark';
 
 interface HeaderProps {
   user: UserProfile;
@@ -19,38 +20,33 @@ export function Header({
   const initial = user.displayName.trim().charAt(0).toUpperCase() || '?';
 
   return (
-    <header className="w-full sticky top-0 z-30 glass-surface border-b border-warm-200/70 dark:border-warm-800/80 pt-safe">
-      <div className="mx-auto w-full max-w-lg flex items-center justify-between gap-2 px-3 min-[375px]:px-4 h-14">
+    <header className="w-full sticky top-0 z-30 ios-glass-bar pt-safe">
+      <div className="mx-auto w-full max-w-lg flex items-center justify-between gap-2 px-4 h-[54px]">
         {/* Left brand */}
-        <div className="flex items-center gap-2 min-[375px]:gap-2.5 min-w-0">
-          <img
-            src={`${import.meta.env.BASE_URL}icon-192.png`}
-            alt="ChimeCam"
-            className="w-7 h-7 min-[375px]:w-8 min-[375px]:h-8 rounded-xl shadow-sm shrink-0"
-          />
-          <div className="leading-tight min-w-0">
-            <h1 className="truncate text-[15px] font-semibold tracking-tight text-warm-900 dark:text-warm-50">
-              ChimeCam
-            </h1>
-            <div className="flex items-center gap-1 text-[10px] text-warm-500 dark:text-warm-400 min-w-0">
-              <ShieldCheck className="w-3 h-3 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span className="truncate">私密同步 · {friendCount} 位好友</span>
-            </div>
-          </div>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <BrandMark className="w-7 h-7 rounded-[8px] shadow-sm shadow-black/15 shrink-0" />
+          <h1 className="truncate text-[16px] font-semibold tracking-[-0.025em] text-ink-900 dark:text-ink-50">
+            ChimeCam
+          </h1>
         </div>
 
-        {/* Right actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Right glass controls */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onOpenFriends}
-            className="relative inline-flex items-center gap-1 min-[375px]:gap-1.5 whitespace-nowrap rounded-full border border-warm-200/90 dark:border-warm-800 bg-white/80 dark:bg-warm-900/80 px-2 min-[375px]:px-2.5 sm:px-3 py-1.5 text-xs font-medium text-warm-800 dark:text-warm-100 hover:bg-warm-100 dark:hover:bg-warm-800 transition-colors"
-            aria-label="管理好友与动态码"
+            className="ios-glass-control relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-medium text-ink-800 dark:text-ink-100 active:scale-[0.96] transition-all"
+            aria-label={`管理好友与动态码（${friendCount} 位好友）`}
           >
-            <Users className="w-3.5 h-3.5 shrink-0 text-terracotta-500" />
+            <Users className="w-3.5 h-3.5 shrink-0 text-ink-600 dark:text-ink-300" />
             <span>好友</span>
+            {friendCount > 0 && incomingRequestCount === 0 && (
+              <span className="text-[11px] tabular-nums text-ink-400 dark:text-ink-400">
+                {friendCount}
+              </span>
+            )}
             {incomingRequestCount > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-terracotta-500 px-1 text-[10px] font-semibold text-white">
+              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-chime-500 px-1 text-[10px] font-semibold tabular-nums text-white shadow-sm">
                 {incomingRequestCount}
               </span>
             )}
@@ -59,10 +55,10 @@ export function Header({
           <button
             type="button"
             onClick={onOpenProfile}
-            className="inline-flex items-center gap-1.5 rounded-full border border-warm-200/90 dark:border-warm-800 bg-white/80 dark:bg-warm-900/80 pl-1 pr-2 min-[375px]:pl-1.5 min-[375px]:pr-2.5 sm:pr-3 py-1 text-xs font-medium text-warm-800 dark:text-warm-100 hover:bg-warm-100 dark:hover:bg-warm-800 transition-colors max-w-[72px] min-[360px]:max-w-[92px] min-[375px]:max-w-[116px] sm:max-w-[132px]"
+            className="ios-glass-control inline-flex items-center gap-1.5 rounded-full pl-1 pr-2.5 py-1 text-[12px] font-medium text-ink-800 dark:text-ink-100 active:scale-[0.96] transition-all max-w-[104px] sm:max-w-[136px]"
             aria-label="修改昵称或退出登录"
           >
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-terracotta-500/15 text-terracotta-600 dark:text-terracotta-400 text-[11px] font-semibold">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ink-900 text-white dark:bg-white dark:text-ink-950 text-[11px] font-semibold">
               {initial}
             </span>
             <span className="truncate">{user.displayName}</span>

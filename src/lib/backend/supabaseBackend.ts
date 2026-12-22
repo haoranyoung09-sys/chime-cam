@@ -5,6 +5,7 @@ import type {
   FriendItem,
   FriendRequestItem,
   InviteCodeItem,
+  PostComment,
   PostItem,
   RealtimeCallbacks,
   RpcActionResult,
@@ -13,6 +14,16 @@ import type {
 } from './types';
 
 const SIGNED_URL_TTL_SECONDS = 300; // 5-minute short-lived signed URLs
+
+interface DbCommentRow {
+  id: string;
+  post_id: string;
+  user_id: string;
+  user_name: string;
+  body: string;
+  created_at: string;
+  profiles?: { display_name: string } | { display_name: string }[] | null;
+}
 
 interface DbPostRow {
   id: string;
@@ -25,9 +36,13 @@ interface DbPostRow {
   mime_type: string;
   created_at: string;
   profiles?: { display_name: string } | { display_name: string }[] | null;
+  post_comments?: DbCommentRow[] | null;
 }
 
-function extractDisplayName(row: DbPostRow): string {
+function extractDisplayName(row: {
+  user_name: string;
+  profiles?: { display_name: string } | { display_name: string }[] | null;
+}): string {
   if (Array.isArray(row.profiles) && row.profiles[0]?.display_name) {
     return row.profiles[0].display_name;
   }
@@ -35,6 +50,17 @@ function extractDisplayName(row: DbPostRow): string {
     return row.profiles.display_name;
   }
   return row.user_name;
+}
+
+function mapCommentRow(row: DbCommentRow): PostComment {
+  return {
+    id: row.id,
+    postId: row.post_id,
+    userId: row.user_id,
+    userName: extractDisplayName(row),
+    body: row.body,
+    createdAt: row.created_at,
+  };
 }
 
 function parsePostInsertError(message: string): Error {
@@ -169,7 +195,7 @@ export class SupabaseBackend implements BackendAdapter {
     const { data, error } = await this.client
       .from('posts')
       .select(
-        'id, user_id, user_name, storage_path, caption, sha256, size_bytes, mime_type, created_at, profiles(display_name)',
+        'id, user_id, user_name, storage_path, caption, sha256, size_bytes, mime_type, created_at, profiles(display_name), post_comments(id, post_id, user_id, user_name, body, created_at, profiles(display_name))',
       )
       .order('created_at', { ascending: false })
       .limit(limit);
@@ -208,6 +234,9 @@ export class SupabaseBackend implements BackendAdapter {
       sizeBytes: row.size_bytes,
       mimeType: row.mime_type,
       createdAt: row.created_at,
+      comments: (row.post_comments ?? [])
+        .map(mapCommentRow)
+        .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)),
     }));
   }
 
@@ -323,6 +352,38 @@ export class SupabaseBackend implements BackendAdapter {
       return null;
     }
     return data.signedUrl;
+  }
+
+  async addComment(postId: string, body: string): Promise<PostComment> {
+    const clean = body.trim();
+    if (clean.length < 1 || clean.length > 200) {
+      throw new Error('评论内容需在 1 ~ 200 字之间');
+    }
+
+    const { data, error } = await this.client
+      .from('post_comments')
+      .insert({
+        post_id: postId,
+        body: clean,
+      })
+      .select('id, post_id, user_id, user_name, body, created_at')
+      .single();
+
+    if (error || !data) {
+      throw new Error(`发布评论失败：${error?.message ?? '未知错误'}`);
+    }
+
+    return mapCommentRow(data as unknown as DbCommentRow);
+  }
+
+  async deleteComment(commentId: string): Promise<void> {
+    const { error } = await this.client
+      .from('post_comments')
+      .delete()
+      .eq('id', commentId);
+    if (error) {
+      throw new Error(`删除评论失败：${error.message}`);
+    }
   }
 
   async getFriends(): Promise<FriendItem[]> {
@@ -502,6 +563,28 @@ export class SupabaseBackend implements BackendAdapter {
           const oldRow = payload.old as { id?: string } | undefined;
           if (oldRow?.id) {
             callbacks.onPostDeleted(oldRow.id);
+          }
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'post_comments' },
+        (payload) => {
+          if (!active || !callbacks.onCommentInserted) return;
+          const row = payload.new as DbCommentRow | undefined;
+          if (row?.id && row.post_id) {
+            callbacks.onCommentInserted(mapCommentRow(row));
+          }
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'post_comments' },
+        (payload) => {
+          if (!active || !callbacks.onCommentDeleted) return;
+          const oldRow = payload.old as { id?: string; post_id?: string } | undefined;
+          if (oldRow?.id) {
+            callbacks.onCommentDeleted(oldRow.id, oldRow.post_id);
           }
         },
       )

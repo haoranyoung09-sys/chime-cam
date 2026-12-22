@@ -40,20 +40,18 @@ export function InstallBanner() {
 
   return (
     <div className="mx-auto w-full max-w-lg px-4 pt-3">
-      <div className="flex items-center gap-3 rounded-2xl border border-warm-200/80 dark:border-warm-800 bg-warm-100/90 dark:bg-warm-900/90 px-3.5 py-2.5 text-xs text-warm-700 dark:text-warm-300">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-terracotta-500/12 text-terracotta-600 dark:text-terracotta-400">
-          <Share className="w-3.5 h-3.5" />
-        </span>
-        <p className="flex-1 min-w-0 leading-relaxed break-words">
-          在 Safari 中点击分享 → 添加到主屏幕，获得最佳 App 体验
+      <div className="ios-glass-subcard flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-[12px] text-ink-600 dark:text-ink-300">
+        <Share className="w-3.5 h-3.5 shrink-0 text-ink-500 dark:text-ink-400" />
+        <p className="flex-1 min-w-0 leading-snug break-words">
+          Safari 底部点「分享 → 添加到主屏幕」体验更流畅
         </p>
         <button
           type="button"
           onClick={handleDismiss}
-          className="shrink-0 p-1.5 rounded-full text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 transition-colors"
+          className="shrink-0 p-1 rounded-full text-ink-400 hover:text-ink-800 dark:hover:text-ink-200 transition-colors"
           aria-label="关闭安装提示"
         >
-          <X className="w-4 h-4" />
+          <X className="w-3.5 h-3.5" />
         </button>
       </div>
     </div>

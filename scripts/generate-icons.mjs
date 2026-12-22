@@ -1,6 +1,10 @@
 /**
- * Pure-Node generator for crisp, anti-aliased ChimeCam PWA PNG icons
+ * Pure-Node generator for crisp, 4x supersampled ChimeCam PWA PNG icons
  * (192x192 and 512x512). Zero external dependencies required.
+ *
+ * Design: Precision obsidian-glass surface with a minimalist open-"C"
+ * optical ring (monogram + aperture + hourly dial) and a single vermilion
+ * chime dot seated on its orbital track.
  */
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -86,81 +90,125 @@ function blend(dst, src, alpha) {
   ];
 }
 
-function sdRoundedBox(px, py, bx, by, r) {
-  const qx = Math.abs(px) - bx + r;
-  const qy = Math.abs(py) - by + r;
-  const out = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
-  const inside = Math.min(Math.max(qx, qy), 0);
-  return out + inside - r;
+// Signed distance to a symmetric open-C circular arc centered at (0, 0)
+// whose opening faces +X (angle 0) with half-gap `gapRad`.
+function sdOpenCArc(px, py, radius, halfStroke, gapRad) {
+  const angle = Math.abs(Math.atan2(py, px));
+  if (angle >= gapRad) {
+    return Math.abs(Math.hypot(px, py) - radius) - halfStroke;
+  }
+  const capX = radius * Math.cos(gapRad);
+  const capY = radius * Math.sin(gapRad);
+  return Math.hypot(px - capX, Math.abs(py) - capY) - halfStroke;
+}
+
+const ARC_RADIUS = 0.45;
+const ARC_HALF_STROKE = 0.072;
+const GAP_RAD = (40 * Math.PI) / 180;
+const DOT_X = ARC_RADIUS;
+const DOT_Y = 0;
+const DOT_RADIUS = 0.078;
+
+function samplePixel(nx, ny, aa) {
+  // 1. Deep obsidian studio glass background (full-bleed for iOS squircle mask)
+  const vGrad = clamp((ny + 1) * 0.5, 0, 1);
+  let rgb = [
+    24 - vGrad * 13, // #18191D -> #0B0C0E
+    25 - vGrad * 13,
+    29 - vGrad * 15,
+  ];
+
+  // Subtle top studio dome reflection (gives authentic Apple dark-icon depth)
+  const topLight = Math.exp(-((nx * nx) * 0.85 + ((ny + 0.88) * (ny + 0.88)) * 1.4));
+  rgb = blend(rgb, [84, 88, 100], topLight * 0.22);
+
+  // Whisper-soft warm optical bounce near the vermilion chime dot
+  const dotGlowDist = Math.hypot(nx - DOT_X, ny - DOT_Y);
+  const dotGlow = Math.exp(-(dotGlowDist * dotGlowDist) * 10.0);
+  rgb = blend(rgb, [255, 84, 48], dotGlow * 0.11);
+
+  // 2. Whisper-subtle recessed inner optical glass pupil
+  const r = Math.hypot(nx, ny);
+  const innerGlass = 1 - smoothstep(0.235 - aa, 0.235 + aa, r);
+  const innerSheen = clamp(1 - (ny + 0.235) / 0.47, 0, 1);
+  rgb = blend(rgb, [255, 255, 255], innerGlass * (0.02 + innerSheen * 0.032));
+
+  const innerHairline =
+    (1 - smoothstep(0.238 - aa, 0.238 + aa, r)) *
+    smoothstep(0.230 - aa, 0.230 + aa, r);
+  rgb = blend(rgb, [255, 255, 255], innerHairline * (0.05 + innerSheen * 0.12));
+
+  // 3. Soft contact shadow under the floating open-"C" ring
+  const shadowArcDist = sdOpenCArc(nx, ny - 0.028, ARC_RADIUS, ARC_HALF_STROKE, GAP_RAD);
+  const shadowArcAlpha = (1 - smoothstep(-0.015, 0.085, shadowArcDist)) * 0.45;
+  rgb = blend(rgb, [0, 0, 0], shadowArcAlpha);
+
+  // 4. Precision open-"C" ring (luminous satin platinum)
+  const arcDist = sdOpenCArc(nx, ny, ARC_RADIUS, ARC_HALF_STROKE, GAP_RAD);
+  const arcAlpha = 1 - smoothstep(-aa, aa, arcDist);
+  if (arcAlpha > 0) {
+    const t = clamp((ny + 0.54) / 1.08, 0, 1);
+    let arcColor = [
+      250 - t * 22, // #FAFAFC -> #E4E6EC
+      250 - t * 20,
+      252 - t * 16,
+    ];
+    const rim = smoothstep(-0.03, 0.0, arcDist) * clamp(-ny * 0.85 + 0.3, 0, 1);
+    arcColor = blend(arcColor, [255, 255, 255], rim * 0.4);
+    rgb = blend(rgb, arcColor, arcAlpha);
+  }
+
+  // 5. Soft shadow under the vermilion chime dot
+  const shadowDotDist = Math.hypot(nx - DOT_X, ny - (DOT_Y + 0.024)) - DOT_RADIUS;
+  const shadowDotAlpha = (1 - smoothstep(-0.012, 0.065, shadowDotDist)) * 0.42;
+  rgb = blend(rgb, [0, 0, 0], shadowDotAlpha);
+
+  // 6. Satin anodized vermilion chime dot (#FF5E3A -> #E33F1D)
+  const dotDist = Math.hypot(nx - DOT_X, ny - DOT_Y) - DOT_RADIUS;
+  const dotAlpha = 1 - smoothstep(-aa, aa, dotDist);
+  if (dotAlpha > 0) {
+    const dt = clamp((ny - (DOT_Y - DOT_RADIUS)) / (DOT_RADIUS * 2), 0, 1);
+    let dotColor = [
+      255 - dt * 24,
+      94 - dt * 31,
+      58 - dt * 29,
+    ];
+    // Hairline top edge specular lip (glass/anodized feel, never plastic ball)
+    const dotRim = smoothstep(-0.018, 0.0, dotDist) * clamp((DOT_Y - ny) / DOT_RADIUS, 0, 1);
+    dotColor = blend(dotColor, [255, 210, 196], dotRim * 0.35);
+    rgb = blend(rgb, dotColor, dotAlpha);
+  }
+
+  return rgb;
 }
 
 function renderChimeIcon(size) {
   const rgba = Buffer.alloc(size * size * 4);
-  const aa = 1.4 / size; // smooth pixel-width anti-aliasing
+  const aa = 1.15 / size;
+  // 2x2 subpixel supersampling for crisp edges at both 192px and 512px
+  const offsets = [-0.25, 0.25];
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      // Normalized coords in [-1, 1]
-      const nx = ((x + 0.5) / size) * 2 - 1;
-      const ny = ((y + 0.5) / size) * 2 - 1;
+      let rAcc = 0;
+      let gAcc = 0;
+      let bAcc = 0;
 
-      // Warm cream-to-sand subtle diagonal gradient background (full-bleed for iOS squircle mask)
-      const grad = clamp((nx * 0.35 + ny * 0.65 + 1) * 0.5, 0, 1);
-      let rgb = [
-        250 - grad * 11, // #FAF7F2 -> #EFE6D8
-        246 - grad * 16,
-        240 - grad * 24,
-      ];
-
-      // Warm terracotta camera body card
-      const bodyDist = sdRoundedBox(nx, ny + 0.03, 0.58, 0.44, 0.16);
-      const bodyAlpha = 1 - smoothstep(-aa, aa, bodyDist);
-      const bodyGrad = clamp((ny + 0.5) * 0.9, 0, 1);
-      const bodyColor = [
-        224 - bodyGrad * 20, // #E07A5F -> #CC6044
-        122 - bodyGrad * 24,
-        95 - bodyGrad * 20,
-      ];
-      rgb = blend(rgb, bodyColor, bodyAlpha);
-
-      // Camera top viewfinder hump
-      const humpDist = sdRoundedBox(nx, ny + 0.45, 0.21, 0.11, 0.06);
-      const humpAlpha = 1 - smoothstep(-aa, aa, humpDist);
-      rgb = blend(rgb, [218, 114, 88], humpAlpha);
-
-      // Outer lens ring (warm cream)
-      const distLens = Math.hypot(nx, ny - 0.03);
-      const outerRing = 1 - smoothstep(0.28 - aa, 0.28 + aa, distLens);
-      rgb = blend(rgb, [252, 249, 244], outerRing);
-
-      // Dark espresso lens barrel
-      const innerBarrel = 1 - smoothstep(0.21 - aa, 0.21 + aa, distLens);
-      rgb = blend(rgb, [42, 36, 30], innerBarrel);
-
-      // Subtle clock / chime ring inside lens (represents hourly photo rhythm)
-      const chimeRing =
-        (1 - smoothstep(0.145 - aa, 0.145 + aa, distLens)) *
-        smoothstep(0.115 - aa, 0.115 + aa, distLens);
-      rgb = blend(rgb, [224, 122, 95], chimeRing);
-
-      // Lens glass highlight dot (top-left reflection)
-      const glintDist = Math.hypot(nx + 0.075, ny + 0.05);
-      const glint = 1 - smoothstep(0.048 - aa, 0.048 + aa, glintDist);
-      rgb = blend(rgb, [255, 252, 248], glint * 0.85);
-
-      // Center chime pivot dot
-      const centerDot = 1 - smoothstep(0.036 - aa, 0.036 + aa, distLens);
-      rgb = blend(rgb, [250, 247, 242], centerDot);
-
-      // Flash / privacy indicator dot on top-right of camera body
-      const flashDist = Math.hypot(nx - 0.36, ny + 0.24);
-      const flashAlpha = 1 - smoothstep(0.052 - aa, 0.052 + aa, flashDist);
-      rgb = blend(rgb, [250, 247, 242], flashAlpha * 0.92);
+      for (const oy of offsets) {
+        for (const ox of offsets) {
+          const nx = ((x + 0.5 + ox) / size) * 2 - 1;
+          const ny = ((y + 0.5 + oy) / size) * 2 - 1;
+          const [r, g, b] = samplePixel(nx, ny, aa);
+          rAcc += r;
+          gAcc += g;
+          bAcc += b;
+        }
+      }
 
       const idx = (y * size + x) * 4;
-      rgba[idx] = Math.round(clamp(rgb[0], 0, 255));
-      rgba[idx + 1] = Math.round(clamp(rgb[1], 0, 255));
-      rgba[idx + 2] = Math.round(clamp(rgb[2], 0, 255));
+      rgba[idx] = Math.round(clamp(rAcc / 4, 0, 255));
+      rgba[idx + 1] = Math.round(clamp(gAcc / 4, 0, 255));
+      rgba[idx + 2] = Math.round(clamp(bAcc / 4, 0, 255));
       rgba[idx + 3] = 255;
     }
   }

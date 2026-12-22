@@ -8,6 +8,15 @@ export interface UserProfile {
   email?: string;
 }
 
+export interface PostComment {
+  id: string;
+  postId: string;
+  userId: string;
+  userName: string;
+  body: string;
+  createdAt: string;
+}
+
 export interface PostItem {
   id: string;
   userId: string;
@@ -19,6 +28,7 @@ export interface PostItem {
   sizeBytes: number;
   mimeType: string;
   createdAt: string;
+  comments?: PostComment[];
   isNew?: boolean;
 }
 
@@ -64,6 +74,8 @@ export interface RealtimeCallbacks {
   onPostInserted: (post: PostItem) => void;
   onPostDeleted: (postId: string) => void;
   onSocialChanged: () => void;
+  onCommentInserted?: (comment: PostComment) => void;
+  onCommentDeleted?: (commentId: string, postId?: string) => void;
 }
 
 export interface BackendAdapter {
@@ -80,6 +92,9 @@ export interface BackendAdapter {
   uploadPhoto(input: UploadPhotoInput): Promise<PostItem>;
   deletePost(postId: string, storagePath: string): Promise<void>;
   refreshSignedUrl(storagePath: string): Promise<string | null>;
+
+  addComment(postId: string, body: string): Promise<PostComment>;
+  deleteComment(commentId: string): Promise<void>;
 
   getFriends(): Promise<FriendItem[]>;
   getFriendRequests(): Promise<FriendRequestItem[]>;

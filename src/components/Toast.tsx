@@ -1,4 +1,4 @@
-import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import { Check, AlertCircle, Info, X } from 'lucide-react';
 
 export interface ToastMessage {
   id: string;
@@ -20,33 +20,35 @@ export function ToastStack({ toasts, onDismiss }: ToastStackProps) {
       aria-live="polite"
       role="status"
     >
-      <div className="h-2" />
+      <div className="h-2.5" />
       {toasts.map((toast) => {
         const icon =
           toast.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              <Check className="w-3 h-3 stroke-[2.8]" />
+            </span>
           ) : toast.type === 'error' ? (
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
           ) : (
-            <Info className="w-4 h-4 shrink-0 text-terracotta-500 dark:text-terracotta-400" />
+            <Info className="w-4 h-4 shrink-0 text-ink-500 dark:text-ink-300" />
           );
 
         return (
           <div
             key={toast.id}
-            className="pointer-events-auto animate-fade-in-up flex items-center gap-2.5 max-w-md w-full rounded-2xl border border-warm-200/90 dark:border-warm-800 bg-white/95 dark:bg-warm-900/95 px-4 py-3 shadow-lg shadow-warm-900/10 dark:shadow-black/40 backdrop-blur-md"
+            className="ios-glass-pill pointer-events-auto animate-fade-in-up flex items-center gap-2.5 max-w-sm w-auto rounded-full pl-3 pr-2.5 py-2"
           >
             {icon}
-            <p className="text-sm text-warm-900 dark:text-warm-50 leading-snug flex-1 min-w-0 break-words">
+            <p className="text-[13px] font-medium text-ink-900 dark:text-ink-50 leading-snug min-w-0 break-words">
               {toast.text}
             </p>
             <button
               type="button"
               onClick={() => onDismiss(toast.id)}
-              className="shrink-0 p-1 rounded-full text-warm-400 hover:text-warm-700 dark:hover:text-warm-200 transition-colors"
+              className="shrink-0 p-1 rounded-full text-ink-400 hover:text-ink-800 dark:hover:text-ink-200 transition-colors"
               aria-label="关闭提示"
             >
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         );

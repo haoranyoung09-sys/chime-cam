@@ -4,6 +4,7 @@ import type {
   FriendItem,
   FriendRequestItem,
   InviteCodeItem,
+  PostComment,
   PostItem,
   RealtimeCallbacks,
   RpcActionResult,
@@ -62,6 +63,7 @@ interface DemoState {
   friendRequests: DemoStoredRequest[];
   inviteCodes: DemoStoredInvite[];
   posts: PostItem[];
+  comments: PostComment[];
   emailSearchAttempts: number[];
   livePushIndex: number;
 }
@@ -193,6 +195,16 @@ function createInitialState(nowMs: number = Date.now()): DemoState {
         createdAt: minsAgo(29),
       },
     ],
+    comments: [
+      {
+        id: 'demo-comment-1',
+        postId: 'demo-post-1',
+        userId: 'demo-friend-zhouyu',
+        userName: '周屿',
+        body: '这家肉桂卷看着好香，周末也去尝尝',
+        createdAt: minsAgo(4),
+      },
+    ],
     emailSearchAttempts: [],
     livePushIndex: 0,
   };
@@ -245,6 +257,9 @@ export class DemoBackend implements BackendAdapter {
         if (raw) {
           const parsed = JSON.parse(raw) as DemoState;
           if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.posts)) {
+            if (!Array.isArray(parsed.comments)) {
+              parsed.comments = [];
+            }
             // Keep unused sample invite code fresh across multi-day local demo revisits
             const sample = parsed.inviteCodes?.find((c) => c.id === 'demo-code-chenan');
             if (sample && !sample.usedBy && !sample.revokedAt && Date.parse(sample.expiresAt) <= Date.now()) {
@@ -402,6 +417,11 @@ export class DemoBackend implements BackendAdapter {
         post.userName = clean;
       }
     }
+    for (const comment of this.state.comments) {
+      if (comment.userId === self.id) {
+        comment.userName = clean;
+      }
+    }
     this.saveState();
 
     return {
@@ -418,7 +438,13 @@ export class DemoBackend implements BackendAdapter {
       .filter((p) => p.userId === self.id || this.areFriends(self.id, p.userId))
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
       .slice(0, limit)
-      .map((p) => ({ ...p, isNew: false }));
+      .map((p) => ({
+        ...p,
+        comments: this.state.comments
+          .filter((c) => c.postId === p.id)
+          .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)),
+        isNew: false,
+      }));
   }
 
   async getCooldown(nowMs: number = Date.now()): Promise<CooldownStatus> {
@@ -470,6 +496,7 @@ export class DemoBackend implements BackendAdapter {
     if (this.state.posts.length === before) {
       throw new Error('只能删除自己发布的照片');
     }
+    this.state.comments = this.state.comments.filter((c) => c.postId !== postId);
     this.saveState();
     for (const cb of this.listeners) {
       cb.onPostDeleted(postId);
@@ -479,6 +506,48 @@ export class DemoBackend implements BackendAdapter {
   async refreshSignedUrl(storagePath: string): Promise<string | null> {
     const found = this.state.posts.find((p) => p.storagePath === storagePath);
     return found?.imageUrl ?? null;
+  }
+
+  async addComment(postId: string, body: string): Promise<PostComment> {
+    const self = this.getSelfUser();
+    const clean = body.trim();
+    if (clean.length < 1 || clean.length > 200) {
+      throw new Error('评论内容需在 1 ~ 200 字之间');
+    }
+    const post = this.state.posts.find((p) => p.id === postId);
+    if (!post || (post.userId !== self.id && !this.areFriends(self.id, post.userId))) {
+      throw new Error('照片不存在或无权评论');
+    }
+
+    const comment: PostComment = {
+      id: `demo-comment-${crypto.randomUUID()}`,
+      postId,
+      userId: self.id,
+      userName: self.displayName,
+      body: clean,
+      createdAt: new Date().toISOString(),
+    };
+    this.state.comments.push(comment);
+    this.saveState();
+    for (const cb of this.listeners) {
+      cb.onCommentInserted?.(comment);
+    }
+    return comment;
+  }
+
+  async deleteComment(commentId: string): Promise<void> {
+    const self = this.getSelfUser();
+    const comment = this.state.comments.find((c) => c.id === commentId);
+    if (!comment) return;
+    const post = this.state.posts.find((p) => p.id === comment.postId);
+    if (comment.userId !== self.id && post?.userId !== self.id) {
+      throw new Error('只能删除自己的评论或自己照片下的评论');
+    }
+    this.state.comments = this.state.comments.filter((c) => c.id !== commentId);
+    this.saveState();
+    for (const cb of this.listeners) {
+      cb.onCommentDeleted?.(commentId, comment.postId);
+    }
   }
 
   async getFriends(): Promise<FriendItem[]> {

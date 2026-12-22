@@ -13,6 +13,7 @@ import { extractInviteCodeFromText } from './lib/qr';
 import { supabaseConfigError } from './lib/supabase';
 import { computeCooldownFromLastPost, type CooldownStatus } from './lib/time';
 import { AuthScreen } from './components/AuthScreen';
+import { BrandMark } from './components/BrandMark';
 import { DemoBanner } from './components/DemoBanner';
 import { EmptyFeed, FeedError, FeedSkeleton } from './components/FeedSkeleton';
 import { FriendsDrawer } from './components/FriendsDrawer';
@@ -271,6 +272,26 @@ export default function App() {
         setLightboxPost((current) => (current?.id === deletedId ? null : current));
         void backend.getCooldown().then(setCooldown).catch(() => {});
       },
+      onCommentInserted: (comment) => {
+        setPosts((prev) =>
+          prev.map((p) => {
+            if (p.id !== comment.postId) return p;
+            const existing = p.comments ?? [];
+            if (existing.some((c) => c.id === comment.id)) return p;
+            return { ...p, comments: [...existing, comment] };
+          }),
+        );
+      },
+      onCommentDeleted: (commentId, postId) => {
+        setPosts((prev) =>
+          prev.map((p) => {
+            if (postId && p.id !== postId) return p;
+            const existing = p.comments;
+            if (!existing || !existing.some((c) => c.id === commentId)) return p;
+            return { ...p, comments: existing.filter((c) => c.id !== commentId) };
+          }),
+        );
+      },
       onSocialChanged: () => {
         void loadSocial();
         void loadFeedAndCooldown();
@@ -377,15 +398,53 @@ export default function App() {
     }
   };
 
+  const handleAddComment = async (postId: string, body: string) => {
+    try {
+      const created = await backend.addComment(postId, body);
+      setPosts((prev) =>
+        prev.map((p) => {
+          if (p.id !== postId) return p;
+          const existing = p.comments ?? [];
+          if (existing.some((c) => c.id === created.id)) return p;
+          return { ...p, comments: [...existing, created] };
+        }),
+      );
+    } catch (err) {
+      notify('error', err instanceof Error ? err.message : '发送评论失败');
+      throw err;
+    }
+  };
+
+  const handleDeleteComment = async (postId: string, commentId: string) => {
+    try {
+      await backend.deleteComment(commentId);
+      setPosts((prev) =>
+        prev.map((p) => {
+          if (p.id !== postId) return p;
+          return {
+            ...p,
+            comments: (p.comments ?? []).filter((c) => c.id !== commentId),
+          };
+        }),
+      );
+    } catch (err) {
+      notify('error', err instanceof Error ? err.message : '删除评论失败');
+    }
+  };
+
   const handleSaveNickname = async (nickname: string) => {
     try {
       const updated = await backend.updateNickname(nickname);
       setUser(updated);
       setShowProfile(false);
       setPosts((prev) =>
-        prev.map((p) =>
-          p.userId === updated.id ? { ...p, userName: updated.displayName } : p,
-        ),
+        prev.map((p) => ({
+          ...p,
+          userName: p.userId === updated.id ? updated.displayName : p.userName,
+          comments: p.comments?.map((c) =>
+            c.userId === updated.id ? { ...c, userName: updated.displayName } : c,
+          ),
+        })),
       );
       notify('success', `昵称已更新为「${updated.displayName}」`);
     } catch (err) {
@@ -414,12 +473,12 @@ export default function App() {
   if (supabaseConfigError) {
     return (
       <div className="min-h-[100dvh] flex items-center justify-center p-6">
-        <div className="w-full max-w-sm rounded-3xl border border-rose-200 dark:border-rose-900 bg-white dark:bg-warm-900 p-6 text-center shadow-sm">
-          <AlertTriangle className="w-8 h-8 text-rose-500 mx-auto mb-3" />
-          <h1 className="text-base font-semibold text-warm-900 dark:text-warm-50">
+        <div className="ios-glass-card w-full max-w-sm rounded-[28px] p-6 text-center">
+          <AlertTriangle className="w-7 h-7 text-rose-500 mx-auto mb-3" />
+          <h1 className="text-[15px] font-semibold text-ink-900 dark:text-ink-50">
             环境配置不完整
           </h1>
-          <p className="mt-2 text-xs text-warm-600 dark:text-warm-400 leading-relaxed break-words">
+          <p className="mt-2 text-[12px] text-ink-500 dark:text-ink-400 leading-relaxed break-words">
             {supabaseConfigError}
           </p>
         </div>
@@ -429,13 +488,9 @@ export default function App() {
 
   if (booting) {
     return (
-      <div className="min-h-[100dvh] flex flex-col items-center justify-center gap-3">
-        <img
-          src={`${import.meta.env.BASE_URL}icon-192.png`}
-          alt="ChimeCam"
-          className="w-16 h-16 rounded-2xl animate-pulse shadow-sm"
-        />
-        <p className="text-xs text-warm-500 dark:text-warm-400">正在唤醒 ChimeCam...</p>
+      <div className="min-h-[100dvh] flex flex-col items-center justify-center gap-3.5">
+        <BrandMark className="w-14 h-14 rounded-[15px] shadow-lg shadow-black/15 animate-pulse" />
+        <p className="text-[12px] text-ink-400 dark:text-ink-500">ChimeCam</p>
       </div>
     );
   }
@@ -479,18 +534,19 @@ export default function App() {
 
       {/* Main Photo Timeline */}
       <main className="mx-auto w-full max-w-lg flex-1 px-4 pt-4 pb-36">
-        <div className="flex items-center justify-between gap-2 mb-3 px-1">
-          <p className="min-w-0 text-xs font-medium text-warm-500 dark:text-warm-400">
-            最新动态 · 仅展示你与好友的最近 50 张
+        <div className="flex items-center justify-between gap-2 mb-3.5 px-1">
+          <p className="min-w-0 text-[12px] font-medium text-ink-400 dark:text-ink-500">
+            最近动态
           </p>
           <button
             type="button"
             disabled={feedLoading}
             onClick={() => void loadFeedAndCooldown()}
-            className="shrink-0 inline-flex items-center gap-1 text-xs text-warm-500 hover:text-warm-900 dark:hover:text-warm-100 disabled:opacity-40"
+            className="shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-1 text-[12px] text-ink-500 hover:text-ink-900 dark:hover:text-ink-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.07] disabled:opacity-40 transition-colors"
+            aria-label="刷新动态"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${feedLoading ? 'animate-spin' : ''}`} />
-            刷新
+            <span>刷新</span>
           </button>
         </div>
 
@@ -509,10 +565,13 @@ export default function App() {
               <PhotoCard
                 key={post.id}
                 post={post}
+                currentUserId={user.id}
                 isOwn={post.userId === user.id}
                 nowMs={nowMs}
                 onPreview={setLightboxPost}
                 onDelete={handleDeletePost}
+                onAddComment={handleAddComment}
+                onDeleteComment={handleDeleteComment}
                 onRefreshUrl={(path) => backend.refreshSignedUrl(path)}
                 onUrlRefreshed={handleUrlRefreshed}
               />

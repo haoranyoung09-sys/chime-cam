@@ -140,6 +140,19 @@ create index if not exists posts_created_at_desc_idx
 create index if not exists posts_user_created_at_desc_idx
   on public.posts (user_id, created_at desc);
 
+create table if not exists public.post_comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.posts (id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  user_name text not null default '',
+  body text not null
+    check (char_length(trim(body)) between 1 and 200),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists post_comments_post_created_idx
+  on public.post_comments (post_id, created_at asc);
+
 create table if not exists public.rpc_rate_limits (
   user_id uuid not null references auth.users (id) on delete cascade,
   action text not null,
@@ -393,6 +406,70 @@ create trigger trg_enforce_post_insert_rules
   before insert on public.posts
   for each row execute function private.enforce_post_insert_rules();
 
+create or replace function private.can_me_view_post(p_post_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    auth.uid() is not null
+    and exists (
+      select 1
+      from public.posts p
+      where p.id = p_post_id
+        and (
+          p.user_id = auth.uid()
+          or exists (
+            select 1
+            from public.friendships f
+            where f.user_low = least(auth.uid(), p.user_id)
+              and f.user_high = greatest(auth.uid(), p.user_id)
+          )
+        )
+    );
+$$;
+
+create or replace function private.enforce_comment_insert_rules()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, private
+as $$
+declare
+  v_display_name text;
+begin
+  if auth.uid() is null then
+    raise exception 'AUTH_REQUIRED';
+  end if;
+
+  new.user_id := auth.uid();
+  new.created_at := now();
+  new.body := trim(coalesce(new.body, ''));
+
+  if char_length(new.body) < 1 or char_length(new.body) > 200 then
+    raise exception 'INVALID_COMMENT_LENGTH';
+  end if;
+
+  if not private.can_me_view_post(new.post_id) then
+    raise exception 'POST_NOT_ACCESSIBLE';
+  end if;
+
+  select p.display_name into v_display_name
+  from public.profiles p
+  where p.id = auth.uid();
+
+  new.user_name := coalesce(nullif(trim(v_display_name), ''), '新朋友');
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_enforce_comment_insert_rules on public.post_comments;
+create trigger trg_enforce_comment_insert_rules
+  before insert on public.post_comments
+  for each row execute function private.enforce_comment_insert_rules();
+
 -- ----------------------------------------------------------------------------
 -- 5. Row Level Security (RLS) Policies — Strict Friend-Only Access
 -- ----------------------------------------------------------------------------
@@ -402,6 +479,7 @@ alter table public.friendships enable row level security;
 alter table public.friend_requests enable row level security;
 alter table public.friend_invite_codes enable row level security;
 alter table public.posts enable row level security;
+alter table public.post_comments enable row level security;
 alter table public.rpc_rate_limits enable row level security;
 
 -- profiles (self, accepted friends, or senders of incoming pending requests ONLY)
@@ -485,6 +563,36 @@ create policy "posts_delete_self"
   on public.posts for delete
   to authenticated
   using (auth.uid() = user_id);
+
+-- post_comments (strict self + accepted friends on viewable posts only)
+drop policy if exists "post_comments_select_viewable" on public.post_comments;
+create policy "post_comments_select_viewable"
+  on public.post_comments for select
+  to authenticated
+  using (private.can_me_view_post(post_id));
+
+drop policy if exists "post_comments_insert_viewable" on public.post_comments;
+create policy "post_comments_insert_viewable"
+  on public.post_comments for insert
+  to authenticated
+  with check (
+    auth.uid() = user_id
+    and private.can_me_view_post(post_id)
+  );
+
+drop policy if exists "post_comments_delete_author_or_post_owner" on public.post_comments;
+create policy "post_comments_delete_author_or_post_owner"
+  on public.post_comments for delete
+  to authenticated
+  using (
+    auth.uid() = user_id
+    or exists (
+      select 1
+      from public.posts p
+      where p.id = post_id
+        and p.user_id = auth.uid()
+    )
+  );
 
 -- rpc_rate_limits: RLS enabled with NO client policies (server RPCs only)
 
@@ -1046,13 +1154,24 @@ revoke all on function private.mask_email(text) from public, anon, authenticated
 revoke all on function private.consume_rate_limit(uuid, text, integer, integer) from public, anon, authenticated;
 revoke all on function private.handle_new_auth_user() from public, anon, authenticated;
 revoke all on function private.enforce_post_insert_rules() from public, anon, authenticated;
+revoke all on function private.enforce_comment_insert_rules() from public, anon, authenticated;
 
 revoke all on function private.is_friend_of_me(uuid) from public, anon, authenticated;
 revoke all on function private.has_incoming_request_from(uuid) from public, anon, authenticated;
 revoke all on function private.can_me_read_photo_path(text) from public, anon, authenticated;
+revoke all on function private.can_me_view_post(uuid) from public, anon, authenticated;
 grant execute on function private.is_friend_of_me(uuid) to authenticated;
 grant execute on function private.has_incoming_request_from(uuid) to authenticated;
 grant execute on function private.can_me_read_photo_path(text) to authenticated;
+grant execute on function private.can_me_view_post(uuid) to authenticated;
+
+-- Explicit minimal table privileges for authenticated users (RLS still enforces row isolation)
+grant select, insert, update on table public.profiles to authenticated;
+grant select, insert, delete on table public.posts to authenticated;
+grant select, insert, delete on table public.post_comments to authenticated;
+grant select on table public.friend_invite_codes to authenticated;
+grant select on table public.friendships to authenticated;
+grant select on table public.friend_requests to authenticated;
 
 revoke all on function public.update_my_nickname(text) from public, anon, authenticated;
 revoke all on function public.get_upload_cooldown() from public, anon, authenticated;
@@ -1083,6 +1202,7 @@ grant execute on function public.unfriend_user(uuid) to authenticated;
 -- ----------------------------------------------------------------------------
 
 alter table public.posts replica identity full;
+alter table public.post_comments replica identity full;
 alter table public.friendships replica identity full;
 alter table public.friend_requests replica identity full;
 
@@ -1093,6 +1213,13 @@ begin
     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'posts'
   ) then
     alter publication supabase_realtime add table public.posts;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'post_comments'
+  ) then
+    alter publication supabase_realtime add table public.post_comments;
   end if;
 
   if not exists (

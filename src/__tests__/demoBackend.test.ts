@@ -177,4 +177,55 @@ describe('DemoBackend full product & security flows', () => {
     expect(ninth.ok).toBe(false);
     expect(ninth.code).toBe('RATE_LIMITED');
   });
+
+  it('supports adding, deleting, nickname-syncing, and enforcing friend-only comments', async () => {
+    const api = new DemoBackend({ persist: false });
+    const sent = await api.sendEmailOtp('commenter@example.com');
+    const user = await api.verifyEmailOtp('commenter@example.com', sent.demoOtpHint!);
+    await api.updateNickname('小评');
+
+    const onCommentInserted = vi.fn();
+    const onCommentDeleted = vi.fn();
+    const unsub = api.subscribeRealtime(user.id, {
+      onPostInserted: vi.fn(),
+      onPostDeleted: vi.fn(),
+      onSocialChanged: vi.fn(),
+      onCommentInserted,
+      onCommentDeleted,
+    });
+
+    // Cannot comment on a non-friend's photo
+    await expect(api.addComment('demo-post-chenan', '你好')).rejects.toThrow(/无权评论/);
+
+    // Cannot submit empty comment
+    await expect(api.addComment('demo-post-1', '   ')).rejects.toThrow(/1 ~ 200/);
+
+    // Add comment on friend's photo -> realtime callback fires
+    const added = await api.addComment('demo-post-1', '拍得真好看！');
+    expect(added.userName).toBe('小评');
+    expect(added.body).toBe('拍得真好看！');
+    expect(onCommentInserted).toHaveBeenCalledWith(added);
+
+    // Nickname change updates comment author name
+    await api.updateNickname('新小评');
+    const feed = await api.fetchFeed();
+    const targetPost = feed.find((p) => p.id === 'demo-post-1');
+    expect(targetPost?.comments?.some((c) => c.id === added.id && c.userName === '新小评')).toBe(true);
+
+    // Cannot delete another friend's comment on someone else's photo
+    await expect(api.deleteComment('demo-comment-1')).rejects.toThrow(/只能删除/);
+
+    // Delete own comment -> realtime delete callback fires
+    await api.deleteComment(added.id);
+    expect(onCommentDeleted).toHaveBeenCalledWith(added.id, 'demo-post-1');
+
+    // Deleting own post cascades its comments
+    const ownPost = await api.uploadPhoto(makeDummyUpload('自拍'));
+    await api.addComment(ownPost.id, '给自己留个言');
+    await api.deletePost(ownPost.id, ownPost.storagePath);
+    const afterDelete = await api.fetchFeed();
+    expect(afterDelete.some((p) => p.id === ownPost.id)).toBe(false);
+
+    unsub();
+  });
 });

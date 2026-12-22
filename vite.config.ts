@@ -24,13 +24,13 @@ export default defineConfig({
         name: 'ChimeCam',
         short_name: 'ChimeCam',
         lang: 'zh-CN',
-        description: '私密好友每小时一张照片，客户端 Rust/WASM 抹除 EXIF 隐私信息，实时同步彼此此刻。',
+        description: '私密好友每小时一张照片，本地抹除 EXIF 隐私信息，实时同步彼此此刻。',
         start_url: base,
         scope: base,
         display: 'standalone',
         orientation: 'portrait',
-        background_color: '#FAF7F2',
-        theme_color: '#FAF7F2',
+        background_color: '#FFFFFF',
+        theme_color: '#FFFFFF',
         icons: [
           {
             src: `${base}icon-192.png`,

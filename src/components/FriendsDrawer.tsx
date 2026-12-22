@@ -11,7 +11,6 @@ import {
   UserMinus,
   Link2,
   Clock,
-  Sparkles,
 } from 'lucide-react';
 import type {
   BackendAdapter,
@@ -67,7 +66,6 @@ export function FriendsDrawer({
   const [respondingId, setRespondingId] = useState<string | null>(null);
   const [confirmUnfriendId, setConfirmUnfriendId] = useState<string | null>(null);
 
-  // Load existing active invite code on mount
   useEffect(() => {
     let active = true;
     setCodeLoading(true);
@@ -87,7 +85,6 @@ export function FriendsDrawer({
     };
   }, [backend]);
 
-  // Regenerate QR code whenever active code changes
   useEffect(() => {
     let active = true;
     if (!inviteCode) {
@@ -106,13 +103,11 @@ export function FriendsDrawer({
     };
   }, [inviteCode]);
 
-  // Live 1-second TTL ticker for 10-minute dynamic code
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
-  // Close drawer on Escape
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -132,7 +127,7 @@ export function FriendsDrawer({
     try {
       const created = await backend.createInviteCode();
       setInviteCode(created);
-      onNotify('success', '已生成新的 8 位一次性动态码（10 分钟有效）');
+      onNotify('success', '已生成 8 位一次性动态码（10 分钟有效）');
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : '生成动态码失败');
     } finally {
@@ -145,7 +140,7 @@ export function FriendsDrawer({
     try {
       await backend.revokeInviteCodes();
       setInviteCode(null);
-      onNotify('info', '当前动态码已立即作废');
+      onNotify('info', '当前动态码已作废');
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : '作废动态码失败');
     } finally {
@@ -161,7 +156,7 @@ export function FriendsDrawer({
         return;
       }
     } catch {
-      // Fall through to legacy textarea copy fallback (iOS WebView / HTTP LAN)
+      // Fall through to legacy textarea copy fallback
     }
     try {
       const ta = document.createElement('textarea');
@@ -264,7 +259,7 @@ export function FriendsDrawer({
       await backend.unfriendUser(friendId);
       setConfirmUnfriendId(null);
       await onSocialMutated();
-      onNotify('info', `已解除与「${displayName}」的好友关系，对方已无法查看你的照片`);
+      onNotify('info', `已解除与「${displayName}」的好友关系`);
     } catch (err) {
       onNotify('error', err instanceof Error ? err.message : '解除好友失败');
     } finally {
@@ -274,67 +269,72 @@ export function FriendsDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm sm:p-4"
+      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-md sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="friends-drawer-title"
       onClick={onClose}
     >
       <div
-        className="animate-slide-up w-full max-w-md max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl border border-warm-200/80 dark:border-warm-800 bg-warm-50 dark:bg-warm-900 shadow-2xl pb-safe"
+        className="ios-glass-sheet animate-slide-up w-full max-w-md max-h-[88dvh] flex flex-col rounded-t-[30px] sm:rounded-[30px] pb-safe"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile grabber */}
+        <div className="flex justify-center pt-2.5 sm:hidden">
+          <span className="h-1 w-9 rounded-full bg-black/15 dark:bg-white/20" />
+        </div>
+
         {/* Drawer Header */}
-        <div className="flex items-center justify-between gap-2 px-4 sm:px-5 pt-5 pb-3">
+        <div className="flex items-center justify-between gap-2 px-5 pt-4 pb-3">
           <div className="min-w-0">
             <h2
               id="friends-drawer-title"
-              className="text-base font-semibold text-warm-900 dark:text-warm-50 truncate"
+              className="text-[17px] font-semibold tracking-[-0.02em] text-ink-900 dark:text-ink-50 truncate"
             >
-              私密好友圈
+              好友
             </h2>
-            <p className="text-xs text-warm-500 dark:text-warm-400">
-              仅双向好友可互看照片 · 解除好友即刻失效
+            <p className="text-[12px] text-ink-500 dark:text-ink-400">
+              仅双向好友可见，解除后即刻失效
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="shrink-0 p-2 rounded-full text-warm-400 hover:text-warm-800 dark:hover:text-warm-100"
+            className="shrink-0 flex h-8 w-8 items-center justify-center rounded-full bg-black/[0.06] dark:bg-white/[0.1] text-ink-600 dark:text-ink-300 hover:bg-black/[0.1] dark:hover:bg-white/[0.16] transition-colors"
             aria-label="关闭好友管理"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Segmented Tabs */}
-        <div className="px-4 sm:px-5 pb-3">
-          <div className="grid grid-cols-3 gap-1 rounded-2xl bg-warm-200/65 dark:bg-warm-800/80 p-1 text-[11px] min-[360px]:text-xs font-medium">
+        {/* iOS Segmented Control */}
+        <div className="px-5 pb-3.5">
+          <div className="grid grid-cols-3 gap-1 rounded-[14px] bg-black/[0.06] dark:bg-white/[0.08] p-1 text-[12px] font-medium">
             <button
               type="button"
               onClick={() => setTab('code')}
-              className={`flex items-center justify-center gap-0.5 min-[360px]:gap-1 whitespace-nowrap overflow-hidden rounded-xl px-1 py-2 transition-all ${
+              className={`flex items-center justify-center gap-1 whitespace-nowrap overflow-hidden rounded-[10px] px-1.5 py-1.5 transition-all ${
                 tab === 'code'
-                  ? 'bg-white dark:bg-warm-900 text-warm-900 dark:text-warm-50 shadow-sm'
-                  : 'text-warm-600 dark:text-warm-400'
+                  ? 'bg-white dark:bg-ink-800 text-ink-900 dark:text-ink-50 shadow-sm'
+                  : 'text-ink-500 dark:text-ink-400 hover:text-ink-800 dark:hover:text-ink-200'
               }`}
             >
-              <QrCode className="w-3 h-3 min-[360px]:w-3.5 min-[360px]:h-3.5 shrink-0" />
+              <QrCode className="w-3.5 h-3.5 shrink-0" />
               <span>动态码</span>
             </button>
             <button
               type="button"
               onClick={() => setTab('email')}
-              className={`relative flex items-center justify-center gap-0.5 min-[360px]:gap-1 whitespace-nowrap overflow-hidden rounded-xl px-1 py-2 transition-all ${
+              className={`relative flex items-center justify-center gap-1 whitespace-nowrap overflow-hidden rounded-[10px] px-1.5 py-1.5 transition-all ${
                 tab === 'email'
-                  ? 'bg-white dark:bg-warm-900 text-warm-900 dark:text-warm-50 shadow-sm'
-                  : 'text-warm-600 dark:text-warm-400'
+                  ? 'bg-white dark:bg-ink-800 text-ink-900 dark:text-ink-50 shadow-sm'
+                  : 'text-ink-500 dark:text-ink-400 hover:text-ink-800 dark:hover:text-ink-200'
               }`}
             >
-              <Mail className="w-3 h-3 min-[360px]:w-3.5 min-[360px]:h-3.5 shrink-0" />
+              <Mail className="w-3.5 h-3.5 shrink-0" />
               <span>邮箱申请</span>
               {incoming.length > 0 && (
-                <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-terracotta-500 px-1 text-[10px] leading-none text-white">
+                <span className="flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-chime-500 px-1 text-[10px] leading-none text-white tabular-nums">
                   {incoming.length}
                 </span>
               )}
@@ -342,35 +342,34 @@ export function FriendsDrawer({
             <button
               type="button"
               onClick={() => setTab('friends')}
-              className={`flex items-center justify-center gap-0.5 min-[360px]:gap-1 whitespace-nowrap overflow-hidden rounded-xl px-1 py-2 transition-all ${
+              className={`flex items-center justify-center gap-1 whitespace-nowrap overflow-hidden rounded-[10px] px-1.5 py-1.5 transition-all ${
                 tab === 'friends'
-                  ? 'bg-white dark:bg-warm-900 text-warm-900 dark:text-warm-50 shadow-sm'
-                  : 'text-warm-600 dark:text-warm-400'
+                  ? 'bg-white dark:bg-ink-800 text-ink-900 dark:text-ink-50 shadow-sm'
+                  : 'text-ink-500 dark:text-ink-400 hover:text-ink-800 dark:hover:text-ink-200'
               }`}
             >
-              <Users className="w-3 h-3 min-[360px]:w-3.5 min-[360px]:h-3.5 shrink-0" />
-              <span>好友 ({friends.length})</span>
+              <Users className="w-3.5 h-3.5 shrink-0" />
+              <span className="tabular-nums">列表 ({friends.length})</span>
             </button>
           </div>
         </div>
 
         {/* Tab Body */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-5 pb-6 space-y-4">
+        <div className="flex-1 overflow-y-auto px-5 pb-6 space-y-3.5">
           {tab === 'code' && (
             <>
-              {/* Generate / Display My Dynamic Code */}
-              <div className="rounded-2xl border border-warm-200/80 dark:border-warm-800 bg-white dark:bg-warm-950/60 p-4 space-y-3">
+              <div className="ios-glass-subcard rounded-[22px] p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <h3 className="text-sm font-semibold text-warm-900 dark:text-warm-50">
-                      我的 10 分钟一次性动态码
+                    <h3 className="text-[14px] font-semibold text-ink-900 dark:text-ink-50">
+                      一次性动态码
                     </h3>
-                    <p className="text-[11px] text-warm-500 dark:text-warm-400">
-                      对方输入或扫码后直接互加好友，用后即废
+                    <p className="text-[11px] text-ink-500 dark:text-ink-400">
+                      10 分钟内有效，扫码或输入即互加好友
                     </p>
                   </div>
                   {activeValidCode && (
-                    <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-terracotta-500/12 px-2.5 py-1 font-mono text-xs font-semibold text-terracotta-600 dark:text-terracotta-400">
+                    <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-chime-500/12 px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums text-chime-600 dark:text-chime-400">
                       <Clock className="w-3 h-3 shrink-0" />
                       {ttl.text}
                     </span>
@@ -380,7 +379,7 @@ export function FriendsDrawer({
                 {activeValidCode ? (
                   <div className="flex flex-col items-center space-y-3 pt-1">
                     {qrDataUrl && (
-                      <div className="rounded-2xl border border-warm-200 dark:border-warm-800 bg-warm-50 p-2.5">
+                      <div className="rounded-2xl bg-white p-2.5 shadow-sm ring-1 ring-black/[0.06]">
                         <img
                           src={qrDataUrl}
                           alt={`动态码 ${activeValidCode.code} 二维码`}
@@ -388,7 +387,7 @@ export function FriendsDrawer({
                         />
                       </div>
                     )}
-                    <div className="font-mono text-2xl font-bold tracking-[0.22em] text-warm-900 dark:text-warm-50 select-all">
+                    <div className="font-mono text-[22px] font-semibold tracking-[0.22em] text-ink-900 dark:text-ink-50 select-all">
                       {activeValidCode.code.slice(0, 4)} · {activeValidCode.code.slice(4)}
                     </div>
 
@@ -396,7 +395,7 @@ export function FriendsDrawer({
                       <button
                         type="button"
                         onClick={() => handleCopy(activeValidCode.code, '动态码')}
-                        className="flex items-center justify-center gap-1.5 rounded-xl bg-warm-100 dark:bg-warm-800 hover:bg-warm-200 dark:hover:bg-warm-700 py-2.5 text-xs font-medium text-warm-800 dark:text-warm-100 transition-colors"
+                        className="flex items-center justify-center gap-1.5 rounded-xl bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.09] dark:hover:bg-white/[0.15] py-2.5 text-[12px] font-medium text-ink-800 dark:text-ink-100 transition-colors"
                       >
                         <Copy className="w-3.5 h-3.5" />
                         复制动态码
@@ -406,24 +405,24 @@ export function FriendsDrawer({
                         onClick={() =>
                           handleCopy(buildInviteDeepLink(activeValidCode.code), '邀请链接')
                         }
-                        className="flex items-center justify-center gap-1.5 rounded-xl bg-warm-100 dark:bg-warm-800 hover:bg-warm-200 dark:hover:bg-warm-700 py-2.5 text-xs font-medium text-warm-800 dark:text-warm-100 transition-colors"
+                        className="flex items-center justify-center gap-1.5 rounded-xl bg-black/[0.05] dark:bg-white/[0.09] hover:bg-black/[0.09] dark:hover:bg-white/[0.15] py-2.5 text-[12px] font-medium text-ink-800 dark:text-ink-100 transition-colors"
                       >
                         <Link2 className="w-3.5 h-3.5" />
                         复制链接
                       </button>
                     </div>
 
-                    <div className="flex items-center gap-3 pt-1 text-xs">
+                    <div className="flex items-center gap-3 pt-1 text-[12px]">
                       <button
                         type="button"
                         disabled={codeLoading}
                         onClick={handleGenerateCode}
-                        className="inline-flex items-center gap-1 text-warm-600 dark:text-warm-400 hover:text-warm-900 dark:hover:text-warm-100"
+                        className="inline-flex items-center gap-1 text-ink-500 dark:text-ink-400 hover:text-ink-900 dark:hover:text-ink-100 transition-colors"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
-                        刷新换码
+                        换一个
                       </button>
-                      <span className="text-warm-300 dark:text-warm-700">|</span>
+                      <span className="text-ink-300 dark:text-ink-700">|</span>
                       <button
                         type="button"
                         disabled={codeLoading}
@@ -440,24 +439,23 @@ export function FriendsDrawer({
                     type="button"
                     disabled={codeLoading}
                     onClick={handleGenerateCode}
-                    className="w-full rounded-2xl bg-terracotta-500 hover:bg-terracotta-600 py-3 text-sm font-medium text-white transition-colors disabled:opacity-50"
+                    className="ios-btn-primary w-full rounded-2xl py-3 text-[13.5px] font-medium active:scale-[0.98] transition-all disabled:opacity-45"
                   >
-                    {codeLoading ? '生成中...' : '生成 8 位临时动态码与二维码'}
+                    {codeLoading ? '生成中…' : '生成临时动态码'}
                   </button>
                 )}
               </div>
 
-              {/* Redeem Friend's Dynamic Code */}
               <form
                 onSubmit={handleRedeem}
-                className="rounded-2xl border border-warm-200/80 dark:border-warm-800 bg-white dark:bg-warm-950/60 p-4 space-y-3"
+                className="ios-glass-subcard rounded-[22px] p-4 space-y-3"
               >
                 <div>
-                  <h3 className="text-sm font-semibold text-warm-900 dark:text-warm-50">
+                  <h3 className="text-[14px] font-semibold text-ink-900 dark:text-ink-50">
                     输入好友动态码
                   </h3>
-                  <p className="text-[11px] text-warm-500 dark:text-warm-400">
-                    兑换后双方立刻成为好友，无需二次确认
+                  <p className="text-[11px] text-ink-500 dark:text-ink-400">
+                    粘贴 8 位动态码或邀请链接即可立即添加
                   </p>
                 </div>
 
@@ -465,11 +463,10 @@ export function FriendsDrawer({
                   <button
                     type="button"
                     onClick={() => setRedeemInput(backend.demoSampleCode ?? '')}
-                    className="inline-flex max-w-full items-start gap-1.5 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-3 py-1.5 text-left text-[11px] leading-snug text-amber-800 dark:text-amber-300"
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] px-3 py-1 text-left text-[11px] text-ink-600 dark:text-ink-300 hover:bg-black/[0.08] dark:hover:bg-white/[0.12] transition-colors"
                   >
-                    <Sparkles className="w-3 h-3 shrink-0 mt-0.5" />
-                    <span className="min-w-0 break-words">
-                      点击填入演示动态码：{backend.demoSampleCode}（好友「陈桉」）
+                    <span className="truncate">
+                      填入演示码：{backend.demoSampleCode}（陈桉）
                     </span>
                   </button>
                 )}
@@ -481,14 +478,14 @@ export function FriendsDrawer({
                     onChange={(e) => setRedeemInput(extractInviteCodeFromText(e.target.value))}
                     placeholder="8 位动态码或邀请链接"
                     maxLength={512}
-                    className="flex-1 min-w-0 rounded-xl border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 px-3.5 py-2.5 font-mono text-sm uppercase tracking-widest text-warm-900 dark:text-warm-50 placeholder:font-sans placeholder:tracking-normal placeholder:text-warm-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/40"
+                    className="ios-input flex-1 min-w-0 rounded-xl px-3.5 py-2.5 font-mono text-[13px] uppercase tracking-widest text-ink-900 dark:text-ink-50 placeholder:font-sans placeholder:tracking-normal placeholder:text-ink-400 focus:outline-none transition-colors"
                   />
                   <button
                     type="submit"
                     disabled={redeemBusy || redeemInput.length < 8}
-                    className="shrink-0 rounded-xl bg-warm-900 dark:bg-warm-100 text-warm-50 dark:text-warm-900 px-4 py-2.5 text-xs font-medium hover:opacity-90 disabled:opacity-40"
+                    className="ios-btn-primary shrink-0 rounded-xl px-4 py-2.5 text-[12px] font-medium active:scale-[0.97] disabled:opacity-35 transition-all"
                   >
-                    {redeemBusy ? '兑换中' : '立即添加'}
+                    {redeemBusy ? '添加中' : '添加'}
                   </button>
                 </div>
               </form>
@@ -497,17 +494,16 @@ export function FriendsDrawer({
 
           {tab === 'email' && (
             <>
-              {/* Exact Email Search (Pending Approval Required) */}
               <form
                 onSubmit={handleEmailRequest}
-                className="rounded-2xl border border-warm-200/80 dark:border-warm-800 bg-white dark:bg-warm-950/60 p-4 space-y-3"
+                className="ios-glass-subcard rounded-[22px] p-4 space-y-3"
               >
                 <div>
-                  <h3 className="text-sm font-semibold text-warm-900 dark:text-warm-50">
-                    通过邮箱发送好友申请
+                  <h3 className="text-[14px] font-semibold text-ink-900 dark:text-ink-50">
+                    通过邮箱申请
                   </h3>
-                  <p className="text-[11px] text-warm-500 dark:text-warm-400 leading-relaxed">
-                    精确匹配邮箱且受频控防枚举保护；仅发送申请，对方同意后才可互看照片
+                  <p className="text-[11px] text-ink-500 dark:text-ink-400 leading-relaxed">
+                    精确匹配邮箱，对方同意后开始互看照片
                   </p>
                 </div>
 
@@ -515,11 +511,10 @@ export function FriendsDrawer({
                   <button
                     type="button"
                     onClick={() => setEmailInput(backend.demoSampleEmail ?? '')}
-                    className="inline-flex max-w-full items-start gap-1.5 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 px-3 py-1.5 text-left text-[11px] leading-snug text-amber-800 dark:text-amber-300"
+                    className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-black/[0.05] dark:bg-white/[0.08] px-3 py-1 text-left text-[11px] text-ink-600 dark:text-ink-300 hover:bg-black/[0.08] dark:hover:bg-white/[0.12] transition-colors"
                   >
-                    <Sparkles className="w-3 h-3 shrink-0 mt-0.5" />
-                    <span className="min-w-0 break-words">
-                      点击填入演示邮箱：{backend.demoSampleEmail}（苏叶）
+                    <span className="truncate">
+                      填入演示邮箱：{backend.demoSampleEmail}（苏叶）
                     </span>
                   </button>
                 )}
@@ -532,38 +527,37 @@ export function FriendsDrawer({
                     value={emailInput}
                     onChange={(e) => setEmailInput(e.target.value)}
                     placeholder="friend@example.com"
-                    className="flex-1 min-w-0 rounded-xl border border-warm-200 dark:border-warm-700 bg-warm-50 dark:bg-warm-900 px-3.5 py-2.5 text-sm text-warm-900 dark:text-warm-50 placeholder:text-warm-400 focus:outline-none focus:ring-2 focus:ring-terracotta-500/40"
+                    className="ios-input flex-1 min-w-0 rounded-xl px-3.5 py-2.5 text-[13.5px] text-ink-900 dark:text-ink-50 placeholder:text-ink-400 focus:outline-none transition-colors"
                   />
                   <button
                     type="submit"
                     disabled={emailBusy || !emailInput.trim()}
-                    className="shrink-0 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white px-4 py-2.5 text-xs font-medium disabled:opacity-40"
+                    className="ios-btn-primary shrink-0 rounded-xl px-4 py-2.5 text-[12px] font-medium active:scale-[0.97] disabled:opacity-35 transition-all"
                   >
-                    {emailBusy ? '发送中' : '发送申请'}
+                    {emailBusy ? '发送中' : '发送'}
                   </button>
                 </div>
               </form>
 
-              {/* Incoming Requests */}
               <div className="space-y-2">
-                <h3 className="text-xs font-semibold text-warm-600 dark:text-warm-400 px-1">
-                  收到的好友申请 ({incoming.length})
+                <h3 className="text-[12px] font-medium text-ink-500 dark:text-ink-400 px-1">
+                  收到的申请 ({incoming.length})
                 </h3>
                 {incoming.length === 0 ? (
-                  <p className="rounded-2xl border border-warm-200/70 dark:border-warm-800 bg-white/60 dark:bg-warm-950/40 px-4 py-5 text-center text-xs text-warm-400">
-                    暂无待处理的收件申请
+                  <p className="ios-glass-subcard rounded-[20px] px-4 py-5 text-center text-[12px] text-ink-400">
+                    暂无待处理申请
                   </p>
                 ) : (
                   incoming.map((req) => (
                     <div
                       key={req.id}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-warm-200/80 dark:border-warm-800 bg-white dark:bg-warm-950/60 px-4 py-3"
+                      className="ios-glass-subcard flex items-center justify-between gap-3 rounded-[20px] px-4 py-3"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-warm-900 dark:text-warm-50 truncate">
+                        <p className="text-[14px] font-medium text-ink-900 dark:text-ink-50 truncate">
                           {req.otherDisplayName}
                         </p>
-                        <p className="text-[11px] text-warm-500 dark:text-warm-400">
+                        <p className="text-[11px] text-ink-400 dark:text-ink-500">
                           {formatRelativeTime(req.createdAt, nowMs)}请求加你为好友
                         </p>
                       </div>
@@ -572,7 +566,7 @@ export function FriendsDrawer({
                           type="button"
                           disabled={respondingId === req.id}
                           onClick={() => handleRespond(req.id, true)}
-                          className="whitespace-nowrap inline-flex items-center gap-1 rounded-full bg-terracotta-500 hover:bg-terracotta-600 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                          className="ios-btn-primary whitespace-nowrap inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-medium disabled:opacity-45"
                         >
                           <Check className="w-3.5 h-3.5 shrink-0" />
                           同意
@@ -581,7 +575,7 @@ export function FriendsDrawer({
                           type="button"
                           disabled={respondingId === req.id}
                           onClick={() => handleRespond(req.id, false)}
-                          className="whitespace-nowrap rounded-full bg-warm-100 dark:bg-warm-800 px-3 py-1.5 text-xs text-warm-600 dark:text-warm-300 disabled:opacity-50"
+                          className="whitespace-nowrap rounded-full bg-black/[0.05] dark:bg-white/[0.09] px-3 py-1.5 text-[12px] text-ink-600 dark:text-ink-300 disabled:opacity-45"
                         >
                           拒绝
                         </button>
@@ -591,12 +585,11 @@ export function FriendsDrawer({
                 )}
               </div>
 
-              {/* Outgoing Requests */}
               {outgoing.length > 0 && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between gap-2 px-1">
-                    <h3 className="min-w-0 truncate text-xs font-semibold text-warm-600 dark:text-warm-400">
-                      已发出的申请 ({outgoing.length})
+                    <h3 className="min-w-0 truncate text-[12px] font-medium text-ink-500 dark:text-ink-400">
+                      已发出 ({outgoing.length})
                     </h3>
                     {backend.mode === 'demo' && backend.demoApproveOutgoingRequests && (
                       <button
@@ -610,22 +603,22 @@ export function FriendsDrawer({
                             onNotify('info', '暂无已注册演示账号的待同意申请（可尝试 suye@chime.demo）');
                           }
                         }}
-                        className="shrink-0 whitespace-nowrap text-[11px] text-amber-700 dark:text-amber-300 underline"
+                        className="shrink-0 whitespace-nowrap text-[11px] text-ink-500 dark:text-ink-400 underline underline-offset-2"
                       >
-                        演示：模拟对方同意
+                        模拟对方同意
                       </button>
                     )}
                   </div>
                   {outgoing.map((req) => (
                     <div
                       key={req.id}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-warm-200/80 dark:border-warm-800 bg-white dark:bg-warm-950/60 px-4 py-3"
+                      className="ios-glass-subcard flex items-center justify-between gap-3 rounded-[20px] px-4 py-3"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-warm-900 dark:text-warm-50 truncate">
+                        <p className="text-[14px] font-medium text-ink-900 dark:text-ink-50 truncate">
                           {req.otherDisplayName}
                         </p>
-                        <p className="text-[11px] text-warm-500 dark:text-warm-400">
+                        <p className="text-[11px] text-ink-400 dark:text-ink-500">
                           等待对方同意 · {formatRelativeTime(req.createdAt, nowMs)}
                         </p>
                       </div>
@@ -633,7 +626,7 @@ export function FriendsDrawer({
                         type="button"
                         disabled={respondingId === req.id}
                         onClick={() => handleCancelOutgoing(req.id)}
-                        className="shrink-0 whitespace-nowrap rounded-full border border-warm-200 dark:border-warm-700 px-3 py-1.5 text-xs text-warm-600 dark:text-warm-300 hover:bg-warm-100 dark:hover:bg-warm-800"
+                        className="shrink-0 whitespace-nowrap rounded-full bg-black/[0.05] dark:bg-white/[0.09] px-3 py-1.5 text-[12px] text-ink-600 dark:text-ink-300 hover:bg-black/[0.09] dark:hover:bg-white/[0.14] transition-colors"
                       >
                         撤回
                       </button>
@@ -647,25 +640,25 @@ export function FriendsDrawer({
           {tab === 'friends' && (
             <div className="space-y-2.5">
               {friends.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-warm-300 dark:border-warm-700 px-4 py-10 text-center text-xs text-warm-500 dark:text-warm-400">
-                  还没有好友，去“动态码”或“邮箱申请”添加你的第一位朋友吧
+                <div className="ios-glass-subcard rounded-[22px] px-4 py-10 text-center text-[12px] text-ink-400">
+                  还没有好友，去动态码或邮箱申请添加吧
                 </div>
               ) : (
                 friends.map((friend) => (
                   <div
                     key={friend.friendId}
-                    className="rounded-2xl border border-warm-200/80 dark:border-warm-800 bg-white dark:bg-warm-950/60 px-4 py-3"
+                    className="ios-glass-subcard rounded-[20px] px-4 py-3"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-warm-100 dark:bg-warm-800 text-sm font-semibold text-warm-700 dark:text-warm-200">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink-900/[0.07] dark:bg-white/[0.1] text-[13px] font-semibold text-ink-800 dark:text-ink-100">
                           {friend.displayName.charAt(0).toUpperCase()}
                         </span>
                         <div className="min-w-0">
-                          <p className="text-sm font-medium text-warm-900 dark:text-warm-50 truncate">
+                          <p className="text-[14px] font-medium text-ink-900 dark:text-ink-50 truncate">
                             {friend.displayName}
                           </p>
-                          <p className="text-[11px] text-warm-500 dark:text-warm-400 truncate">
+                          <p className="text-[11px] text-ink-400 dark:text-ink-500 truncate">
                             {formatRelativeTime(friend.createdAt, nowMs)}成为好友
                           </p>
                         </div>
@@ -675,24 +668,24 @@ export function FriendsDrawer({
                         <button
                           type="button"
                           onClick={() => setConfirmUnfriendId(friend.friendId)}
-                          className="shrink-0 p-2 rounded-full text-warm-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                          className="shrink-0 p-2 rounded-full text-ink-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/[0.08] transition-colors"
                           aria-label={`解除好友 ${friend.displayName}`}
-                          title="解除好友（立即撤销照片权限）"
+                          title="解除好友"
                         >
                           <UserMinus className="w-4 h-4" />
                         </button>
                       )}
                     </div>
                     {confirmUnfriendId === friend.friendId && (
-                      <div className="mt-2.5 pt-2.5 border-t border-rose-200/70 dark:border-rose-900/50 space-y-2">
-                        <p className="text-[11px] leading-relaxed text-rose-600 dark:text-rose-400">
-                          解除后对方将立即失去查看你所有照片的权限，且不可恢复。
+                      <div className="mt-2.5 pt-2.5 border-t border-rose-500/20 space-y-2">
+                        <p className="text-[11.5px] leading-relaxed text-rose-600 dark:text-rose-400">
+                          解除后对方将立即失去查看你所有照片的权限。
                         </p>
                         <div className="flex items-center justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => setConfirmUnfriendId(null)}
-                            className="whitespace-nowrap rounded-full bg-warm-100 dark:bg-warm-800 px-3 py-1.5 text-xs text-warm-700 dark:text-warm-300"
+                            className="whitespace-nowrap rounded-full bg-black/[0.06] dark:bg-white/[0.1] px-3 py-1.5 text-[12px] text-ink-700 dark:text-ink-300"
                           >
                             取消
                           </button>
@@ -702,7 +695,7 @@ export function FriendsDrawer({
                             onClick={() =>
                               handleUnfriend(friend.friendId, friend.displayName)
                             }
-                            className="whitespace-nowrap rounded-full bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                            className="whitespace-nowrap rounded-full bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-[12px] font-medium text-white disabled:opacity-50"
                           >
                             确认解除
                           </button>
