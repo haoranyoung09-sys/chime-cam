@@ -431,7 +431,7 @@ export default function App() {
     return (
       <div className="min-h-[100dvh] flex flex-col items-center justify-center gap-3">
         <img
-          src="/icon-192.png"
+          src={`${import.meta.env.BASE_URL}icon-192.png`}
           alt="ChimeCam"
           className="w-16 h-16 rounded-2xl animate-pulse shadow-sm"
         />
